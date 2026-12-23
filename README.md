@@ -43,6 +43,9 @@ number** if you want to keep its radio working.
 curl -fsSL https://raw.githubusercontent.com/kg5hfl/allstar-web-node/main/install.sh | sudo bash
 ```
 
+Copy it exactly as it is. The web address in it is where the program is downloaded from, so it's the same
+for everyone. Your own node number comes in the next step.
+
 (If it says `curl: command not found`, run `sudo apt install -y curl` first.)
 
 **Step 3.** Answer the questions:
@@ -174,7 +177,7 @@ Tested on Debian 13 on a PC (amd64) with ASL3 3.19. Raspberry Pi and Debian 12 s
 
 ## Credits and license
 
-- Made by KG5HFL with [Claude Code](https://claude.com/claude-code).
+- Made with [Claude Code](https://claude.com/claude-code).
 - Runs on [AllStarLink](https://www.allstarlink.org) ASL3. This is a separate project, not made or
   supported by AllStarLink.
 - Squelch sound: ["Radio Sign Off / Squelch"](https://freesound.org/s/524205) by JovianSounds (CC0).
