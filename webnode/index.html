@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllStar Web Node</title>
+<style>
+  :root { --bg:#111418; --card:#1b2027; --line:#2a313b; --text:#e6e9ee; --dim:#9aa3af;
+          --red:#e5484d; --green:#3fb950; --blue:#2f6fe0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  main { max-width:700px; margin:0 auto; padding:14px; display:grid; gap:12px; }
+  h1 { font-size:20px; margin:4px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .grow { flex:1; }
+  .dim { color:var(--dim); }
+  [hidden] { display:none !important; }
+  button { background:#262d37; color:var(--text); border:1px solid var(--line); border-radius:8px;
+           padding:9px 14px; font:inherit; cursor:pointer; }
+  button:hover:enabled { border-color:var(--dim); }
+  button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  input, select { background:#0d1014; color:var(--text); border:1px solid var(--line); border-radius:8px;
+                  padding:9px; font:inherit; max-width:100%; }
+  input[type=range] { padding:0; width:130px; }
+  .light { width:46px; height:46px; border-radius:50%; display:grid; place-items:center;
+           font-weight:700; font-size:13px; background:#2a2f36; color:#8b95a1; }
+  #tx.lit { background:var(--red); color:#fff; box-shadow:0 0 18px var(--red); }
+  #rx.lit { background:var(--green); color:#04210b; box-shadow:0 0 18px var(--green); }
+  #state { font-size:17px; font-weight:600; }
+  #talk { width:100%; height:130px; font-size:22px; font-weight:700; border-radius:14px;
+          user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
+  #talk.wait { background:#5a3a1a; }
+  #talk.keyed { background:var(--red); border-color:var(--red); color:#fff; }
+  #msg { min-height:1.4em; margin-top:10px; }
+  .meter { height:6px; background:#0d1014; border-radius:3px; overflow:hidden; width:120px; }
+  .meter div { height:100%; width:0; background:var(--green); }
+  .list .row { padding:7px 0; border-top:1px solid var(--line); }
+  .live { color:var(--green); font-weight:600; }
+  #editbox { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; }
+  #activity div { font-size:14px; padding:3px 0; } #activity time { color:var(--dim); margin-right:10px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1 class="grow">AllStar Web Node <span class="dim" id="mynode"></span></h1>
+    <button id="logout" title="Forgets the password in this browser" hidden>Log out</button></div>
+
+  <form class="card" id="login" hidden>
+    <h2>Log in</h2>
+    <div class="row"><input id="password" type="password" class="grow" autocomplete="current-password" placeholder="Page password" aria-label="Page password">
+      <button class="on">Log in</button></div>
+    <div id="loginmsg" role="status" class="dim" style="margin-top:8px">The page password you picked when you installed this.</div>
+  </form>
+
+  <div id="app" style="display:contents" hidden>
+  <div class="card row">
+    <div class="light" id="tx">TX</div>
+    <div class="light" id="rx">RX</div>
+    <div class="grow"><div id="state" role="status">Connecting…</div></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span id="buttons" class="row"></span>
+      <form class="row" id="nodeform">
+        <input id="nodebox" size="9" maxlength="7" inputmode="numeric" autocomplete="off" placeholder="Node number" aria-label="Node number">
+        <button title="Connects to the node number you typed and drops any other node first">Connect</button>
+      </form>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="edit" title="Add, rename or delete your node buttons">Edit buttons</button>
+      <span class="grow"></span>
+      <button id="drop" title="Drops the connection, or stops the scan">Disconnect</button>
+    </div>
+    <div id="editbox" hidden>
+      <div id="editlist" class="list"></div>
+      <form class="row" id="editform" style="margin-top:8px">
+        <input id="newname" size="14" maxlength="16" autocomplete="off" placeholder="Name" aria-label="Button name">
+        <input id="newnode" size="9" maxlength="7" inputmode="numeric" autocomplete="off" placeholder="Node" aria-label="Button's node number">
+        <button title="Saves this name and node as a button, on every device">Add button</button>
+      </form>
+      <div id="editmsg" role="status" class="dim"></div>
+    </div>
+    <div id="msg" role="status" class="dim"></div>
+  </div>
+
+  <div class="card">
+    <button id="talk" disabled>Hold to talk</button>
+    <div class="row" style="margin-top:8px">
+      <div id="talkmsg" role="status" class="grow dim">Hold the button, or the space bar on a computer. Let go to unkey.</div>
+      <div class="meter" title="Your microphone level"><div id="mic"></div></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="listen" title="Turns the received audio on or off on this device">Monitor: off</button>
+      <label class="row dim">Volume <input id="vol" type="range" min="0" max="2" step="0.05" value="1" title="How loud it is on this device. Doesn't change what you send"></label>
+      <span id="listenmsg" class="dim"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Scan <span class="dim" style="font-weight:400">(listen to several nodes at once)</span></h2>
+    <div class="row">
+      <span id="pick" class="row"></span>
+      <span class="grow"></span>
+      <button id="scan">Start scan</button>
+    </div>
+    <div id="scanlist" class="list" style="margin-top:8px"></div>
+  </div>
+
+  <details class="card">
+    <summary>Sound settings</summary>
+    <div style="display:grid;gap:12px;margin-top:12px">
+      <label>Transmit level <input id="level" type="range" min="10" max="100" step="2" title="How loud you are to everyone else"> <span id="levelnow"></span>
+        <div class="dim">How loud you are to others. If they say you're hot, turn it down. The next time you talk uses it.</div></label>
+      <label><input type="checkbox" id="nsup" title="The browser's noise filter: quieter room noise, but it can sound muffled"> Noise suppression (for a noisy room, can sound muffled)</label>
+      <label>After each unkey, play <select id="tail" title="Only on this device. Never transmitted">
+        <option value="both">Beep + squelch tail</option><option value="noise">Squelch tail</option>
+        <option value="beep">Beep</option><option value="none">Nothing</option></select>
+        <div class="dim">Only on this device. It is never transmitted.</div></label>
+    </div>
+  </details>
+
+  <details class="card"><summary>Recent activity</summary><div id="activity" style="margin-top:8px"></div></details>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = { get: k => { try { return localStorage.getItem("webnode." + k); } catch (e) { return null; } },
+                set: (k, v) => { try { v === null ? localStorage.removeItem("webnode." + k) : localStorage.setItem("webnode." + k, v); } catch (e) {} } };
+function el(tag, cls, text) {                  // text is always plain text, never HTML
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const setTip = (b, text) => { if (b.title !== text) b.title = text; };       // setting it again would hide it
+const wsBase = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+let token = store.get("token") || "", last = null, busy = false, note = "";
+
+// ---------------------------------------------------------------- log in
+function showLogin(msg) {
+  token = ""; store.set("token", null); last = null;
+  talkUp(); if (listenWs) stopListen("");
+  $("login").hidden = false; $("app").hidden = $("logout").hidden = true;
+  if (msg) $("loginmsg").textContent = msg;
+  $("password").focus();
+}
+function showApp() { $("login").hidden = true; $("app").hidden = $("logout").hidden = false; }
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  let r;
+  try { r = await api("/api/login", { password: $("password").value }); } catch (e) { r = { message: "Can't reach the node" }; }
+  if (!r.ok) { $("loginmsg").textContent = r.message; $("password").select(); return; }
+  token = r.token; store.set("token", token); $("password").value = "";
+  showApp(); poll();
+};
+$("logout").onclick = () => showLogin("Logged out.");
+
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST",
+    headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401) { showLogin("Log in again."); throw new Error("Log in again"); }
+  return r.json();
+}
+
+// ---------------------------------------------------------------- status and links
+const linked = () => !!(last && !last.scanning && (last.links || []).some(l => l.state === "ESTABLISHED" && l.mode === "T"));
+const label = l => l.name === l.node ? l.node : `${l.name} (${l.node})`;
+async function poll() {
+  if (!token) return;
+  let s;
+  try { s = await api("/api/status"); } catch (e) { s = { ok: false, message: "Can't reach the node" }; }
+  if (!token) return;
+  last = s;
+  const up = (s.links || []).filter(l => l.state === "ESTABLISHED").map(label);
+  $("mynode").textContent = s.node ? s.node : "";
+  $("tx").classList.toggle("lit", !!s.transmitting); $("rx").classList.toggle("lit", !!s.receiving);
+  $("state").textContent = !s.ok ? s.message
+    : s.scanning ? `Scanning ${up.length} node${up.length === 1 ? "" : "s"}, listen only`
+    : up.length ? `Connected to ${up.join(", ")}` : "Not connected. Pick a node.";
+  if (!busy) $("msg").textContent = note || (s.ok && !s.registered && !s.private ? "Your node isn't registered with AllStar yet. If this stays for 5 minutes, check the node password." : "");
+  showButtons(s); showScan(s);
+  $("drop").disabled = busy || !(s.links || []).length;
+  if (document.activeElement !== $("level") && s.level) { $("level").value = s.level; $("levelnow").textContent = s.level; }
+  $("activity").replaceChildren(...((s.activity || []).length ? s.activity.map(([t, text]) => {
+    const d = el("div"); d.append(el("time", "", new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), text); return d;
+  }) : [el("div", "dim", "Nothing yet.")]));
+  talkReady();
+}
+function talkReady() {
+  if (holding) return;                          // never pull the button away while you're keyed
+  $("talk").disabled = !linked();
+  setTip($("talk"), linked() ? "Hold it (or the space bar) to transmit. Let go to unkey" : "Connect to a node first");
+}
+async function act(path, body, doing) {
+  if (busy || holding) return;
+  busy = true; note = ""; $("msg").textContent = doing;
+  try { const r = await api(path, body); note = r.ok && path !== "/api/scan" ? "" : r.message || ""; }
+  catch (e) { note = "Can't reach the node"; }
+  busy = false; poll();
+}
+function connect(node, name) {
+  if (busy || holding) return;
+  if (!listenWs) startListen();                 // you want to hear them
+  act("/api/connect", { node }, `Connecting to ${name || node}…`);
+}
+$("nodeform").onsubmit = e => { e.preventDefault(); const n = $("nodebox").value.trim(); if (n) connect(n); };
+$("drop").onclick = () => act("/api/disconnect", {}, "Disconnecting…");
+setInterval(poll, 1000);
+setInterval(() => { if (last && last.scanning) poll(); }, 500);
+
+// ---------------------------------------------------------------- your node buttons
+let buttonsDrawn = "", editDrawn = "";
+function showButtons(s) {
+  if (!s.buttons) return;
+  const on = b => !s.scanning && (s.links || []).some(l => l.node === b.node && l.state === "ESTABLISHED");
+  const drawn = JSON.stringify(s.buttons.map(b => [b.name, b.node, on(b)]));
+  if (drawn !== buttonsDrawn) {                 // only when it changes: a redraw can swallow a click
+    buttonsDrawn = drawn;
+    $("buttons").replaceChildren(...s.buttons.map(b => {
+      const x = el("button", on(b) ? "on" : "", b.name);
+      x.title = `Connects to ${b.name}, node ${b.node}, and drops any other node first`;
+      x.onclick = () => connect(b.node, b.name);
+      return x;
+    }));
+  }
+  $("buttons").querySelectorAll("button").forEach(b => b.disabled = busy || !s.ok);
+  const list = JSON.stringify(s.buttons);
+  if (list === editDrawn) return;
+  editDrawn = list;
+  $("editlist").replaceChildren(...s.buttons.map(b => {
+    const d = el("div", "row"), r = el("button", "", "Rename"), x = el("button", "", "Delete");
+    r.title = `Change the name on the ${b.name} button`; x.title = `Removes the ${b.name} button. The node itself isn't touched`;
+    r.onclick = () => { $("newname").value = b.name; $("newnode").value = b.node; $("newname").select(); $("editmsg").textContent = "Type the new name, then Add button"; };
+    x.onclick = () => editButton({ action: "delete", node: b.node });
+    d.append(el("span", "", b.name), el("span", "grow dim", b.node), r, x);
+    return d;
+  }));
+}
+async function editButton(body) {
+  let r;
+  try { r = await api("/api/buttons", body); } catch (e) { r = { ok: false, message: "Can't reach the node" }; }
+  $("editmsg").textContent = r.message || "";
+  if (r.ok) poll();
+  return r.ok;
+}
+$("editform").onsubmit = async e => {
+  e.preventDefault();
+  if (await editButton({ action: "add", name: $("newname").value, node: $("newnode").value })) e.target.reset();
+};
+$("edit").onclick = () => {
+  const open = $("editbox").hidden;
+  $("editbox").hidden = !open; $("editmsg").textContent = "";
+  $("edit").textContent = open ? "Done" : "Edit buttons"; $("edit").classList.toggle("on", open);
+  if (open && !$("newnode").value) $("newnode").value = $("nodebox").value;
+};
+
+// ---------------------------------------------------------------- scan: listen-only links to several nodes
+let skip = [], scanDrawn = "";                  // buttons left out of the scan
+try { skip = JSON.parse(store.get("skip") || "[]"); } catch (e) {}
+const picked = () => ((last && last.buttons) || []).filter(b => !skip.includes(b.node)).slice(0, 10);
+const ago = s => s < 60 ? `${Math.round(s)} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+function showScan(s) {
+  const now = s.scanning ? s.links || [] : [], drawn = JSON.stringify([s.buttons, skip, now.map(l => l.node)]);
+  if (drawn !== scanDrawn) {
+    scanDrawn = drawn;
+    $("pick").replaceChildren(...((s.buttons || []).length ? s.buttons.map(b => {
+      const x = el("button", skip.includes(b.node) ? "" : "on", b.name);
+      x.title = `Click to put ${b.name} in the scan or leave it out. Blue = in`;
+      x.setAttribute("aria-pressed", !skip.includes(b.node));
+      x.onclick = () => { skip = skip.includes(b.node) ? skip.filter(n => n !== b.node) : [...skip, b.node]; store.set("skip", JSON.stringify(skip)); showScan(last); };
+      return x;
+    }) : [el("span", "dim", "Add node buttons first (Edit buttons, above).")]));
+    $("scanlist").replaceChildren(...now.map(l => {
+      const d = el("div", "row"), t = el("button", "", "Talk here");
+      t.title = "Stops the scan and connects to this node so you can talk";
+      t.onclick = () => connect(l.node, l.name);
+      d.append(el("span", "", label(l)), Object.assign(el("span", "grow dim"), { id: "scan-" + l.node }), t);
+      return d;
+    }));
+  }
+  for (const l of now) {
+    const x = $("scan-" + l.node), h = (s.heard || {})[l.node];
+    x.className = "grow " + (l.keyed ? "live" : "dim");
+    x.textContent = l.state !== "ESTABLISHED" ? "not connected" : l.keyed ? "TALKING" : h === undefined ? "quiet so far" : "last heard " + ago(h);
+  }
+  $("pick").hidden = !!s.scanning;
+  $("scan").textContent = s.scanning ? "Stop scan" : "Start scan"; $("scan").classList.toggle("on", !!s.scanning);
+  setTip($("scan"), s.scanning ? "Stops the scan and drops those nodes" : "Listens to all the blue nodes at once. They can't hear you");
+  $("scan").disabled = busy || !s.ok || (!s.scanning && !picked().length);
+  $("scanlist").querySelectorAll("button").forEach(b => b.disabled = busy);
+}
+$("scan").onclick = () => {
+  if (last && last.scanning) return act("/api/disconnect", {}, "Stopping the scan…");
+  const p = picked();
+  if (!p.length || busy || holding) return;
+  if (!listenWs) startListen();                 // a scan you can't hear is no use
+  act("/api/scan", { nodes: p.map(b => b.node) }, `Connecting to ${p.map(b => b.name).join(", ")}, listen only…`);
+};
+
+// ---------------------------------------------------------------- sound settings
+$("level").oninput = () => { $("levelnow").textContent = $("level").value; };
+$("level").onchange = async () => { try { await api("/api/level", { level: +$("level").value }); } catch (e) {} $("level").blur(); };
+$("nsup").checked = store.get("nsup") === "1";
+$("nsup").onchange = () => { store.set("nsup", $("nsup").checked ? "1" : "0"); location.reload(); };
+
+// ---------------------------------------------------------------- talk
+const TALK_RATE = 16000;
+let mic = null, talkWs = null, holding = false, keyed = false, pending = [];
+const BEFORE_S = 0.4;    // sound kept from just before the button (never sent unless you press)
+let before = [];
+async function openMic() {
+  if (mic) return mic;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    echoCancellation: true, noiseSuppression: $("nsup").checked, autoGainControl: true,
+    channelCount: 1 } });
+  const ctx = new AudioContext();
+  const code = `class Grab extends AudioWorkletProcessor {
+    process(inputs) { const c = inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } }
+    registerProcessor("grab", Grab);`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+  const node = new AudioWorkletNode(ctx, "grab");
+  ctx.createMediaStreamSource(stream).connect(node);
+  // Resample to 16 kHz with a proper low-pass (7 kHz) first: clearer than plain averaging.
+  const TAPS = 63, fc = 7000 / ctx.sampleRate, H = new Float32Array(TAPS);
+  let hsum = 0;
+  for (let i = 0; i < TAPS; i++) {
+    const n = i - (TAPS - 1) / 2;
+    const sinc = n === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * n) / (Math.PI * n);
+    H[i] = sinc * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (TAPS - 1)));
+    hsum += H[i];
+  }
+  for (let i = 0; i < TAPS; i++) H[i] /= hsum;
+  let carry = new Float32Array(TAPS - 1), pos = TAPS - 1;
+  const step = ctx.sampleRate / TALK_RATE;
+  node.port.onmessage = e => {
+    const x = new Float32Array(carry.length + e.data.length);
+    x.set(carry); x.set(e.data, carry.length);
+    const out = [];
+    let peak = 0;
+    for (; pos < x.length; pos += step) {
+      const c = Math.floor(pos);
+      let v = 0;
+      for (let j = 0; j < TAPS; j++) v += H[j] * x[c - j];
+      peak = Math.max(peak, Math.abs(v));
+      out.push(Math.max(-1, Math.min(1, v)) * 32767);
+    }
+    const drop = Math.floor(pos) - (TAPS - 1);
+    carry = x.slice(drop); pos -= drop;
+    $("mic").style.width = Math.min(100, peak * 140) + "%";
+    const pcm = Int16Array.from(out);
+    if (!holding) {              // keep the last moment, so a word begun as you press isn't cut
+      before.push(pcm);
+      let n = before.reduce((s, p) => s + p.length, 0);
+      while (n - before[0].length >= BEFORE_S * TALK_RATE) n -= before.shift().length;
+      return;
+    }
+    if (keyed && talkWs && talkWs.readyState === 1) talkWs.send(pcm.buffer);
+    else pending.push(pcm);
+  };
+  mic = { ctx, node };
+  return mic;
+}
+
+async function talkDown() {
+  if (holding || $("talk").disabled || talkWs) return;
+  clearTimeout(tailTimer);
+  if (tailPlaying()) before = [];              // the mic may have heard the fake tail: don't send it
+  stopTail();
+  holding = true; keyed = false; pending = before; before = [];
+  $("talk").classList.add("wait"); $("talk").textContent = "Keying…";
+  try { const m = await openMic(); if (m.ctx.state !== "running") await m.ctx.resume(); }
+  catch (e) { $("talkmsg").textContent = "No microphone: " + e.message; return finish(); }
+  if (!holding) return finish();
+  const ws = talkWs = new WebSocket(wsBase + "/api/talk");
+  ws.onopen = () => ws.send(token);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.state === "on") {
+      keyed = true;
+      for (const p of pending) ws.send(p.buffer);
+      pending = [];
+      $("talk").classList.remove("wait"); $("talk").classList.add("keyed"); $("talk").textContent = "ON THE AIR";
+      $("talkmsg").textContent = "Transmitting. Let go to stop.";
+      if (!holding) ws.send("end");
+      return;
+    }
+    $("talkmsg").textContent = m.state !== "off" ? m.message || "Can't talk now" : m.message === "released" ? "Unkeyed." : "Unkeyed: " + m.message;
+    finish(); ws.close();
+    if (m.state === "off" && listenWs) playTail();       // your own unkey, like on a radio
+  };
+  ws.onclose = () => { if (talkWs === ws) { $("talkmsg").textContent = "Unkeyed: connection lost"; finish(); } };
+}
+function talkUp() {
+  if (!holding) return;
+  holding = false;
+  if (talkWs && talkWs.readyState === 1 && keyed) { talkWs.send("end"); $("talk").textContent = "Unkeying…"; }
+  // not keyed yet: "on" sends the end when it arrives, or talkDown stops by itself
+}
+function finish() {
+  holding = false; keyed = false; pending = []; talkWs = null;
+  $("talk").classList.remove("wait", "keyed"); $("talk").textContent = "Hold to talk"; talkReady();
+}
+const tb = $("talk");
+tb.onpointerdown = e => { if (e.button) return; tb.setPointerCapture(e.pointerId); talkDown(); };
+tb.onpointerup = tb.onpointercancel = tb.onlostpointercapture = () => talkUp();
+tb.oncontextmenu = e => e.preventDefault();    // a long press on a phone
+const typing = () => { const a = document.activeElement; return ["SELECT", "TEXTAREA"].includes(a.tagName) || (a.tagName === "INPUT" && !["range", "checkbox"].includes(a.type)); };
+addEventListener("keydown", e => {             // the space bar keys, never while typing in a box
+  if (e.code !== "Space" || $("app").hidden || typing()) return;
+  e.preventDefault();
+  if (!e.repeat) talkDown();
+});
+addEventListener("keyup", e => {
+  if (e.code !== "Space") return;
+  if (holding) { e.preventDefault(); talkUp(); }
+  else if (!$("app").hidden && !typing()) e.preventDefault();
+});
+addEventListener("blur", () => talkUp());      // switching windows unkeys
+document.addEventListener("visibilitychange", () => { if (document.hidden) talkUp(); });
+
+// ---------------------------------------------------------------- monitor
+const LISTEN_RATE = 8000;
+let listenWs = null, playCtx = null, gain = null, playAt = 0;
+$("vol").value = store.get("vol") || 1;
+$("vol").oninput = () => { store.set("vol", $("vol").value); if (gain) gain.gain.value = +$("vol").value; };
+$("listen").onclick = () => listenWs ? stopListen("") : startListen();
+function startListen() {
+  player();
+  const ws = listenWs = new WebSocket(wsBase + "/api/listen");
+  ws.binaryType = "arraybuffer";
+  $("listen").classList.add("on"); $("listen").textContent = "Monitor: on"; $("listenmsg").textContent = "";
+  ws.onopen = () => ws.send(token);
+  ws.onmessage = e => {
+    if (typeof e.data === "string") {
+      const m = JSON.parse(e.data);
+      if (m.state !== "listening") stopListen(m.message);
+      return;
+    }
+    stopTail();                                // someone keyed again: cut the tail short
+    playPcm(e.data);
+    clearTimeout(tailTimer);                   // no more audio for 0.2 s = they unkeyed
+    tailTimer = setTimeout(() => { if (listenWs === ws && !keyed) playTail(); }, 200);
+  };
+  ws.onclose = () => { if (listenWs === ws) stopListen("Lost the connection. Turn Monitor back on."); };
+}
+// AllStar audio just stops when someone unkeys. This plays the sound of a repeater dropping
+// instead: a courtesy beep, then a short burst of squelch noise. Only here on this device, never sent.
+const TAIL_LEVEL = 0.12, NOISE_LEVEL = 0.2;      // beep and squelch noise loudness
+let tailTimer = null, tailNodes = [], tailEnd = 0;
+const tailPlaying = () => !!playCtx && playCtx.currentTime < tailEnd + 0.5;      // or only just ended
+$("tail").value = store.get("tail") || "both";
+$("tail").onchange = () => { store.set("tail", $("tail").value); stopTail(); playTail(); };   // hear the choice
+function stopTail() { for (const n of tailNodes) try { n.stop(); } catch (e) {} tailNodes = []; }
+// The squelch: "Radio Sign Off / Squelch" by JovianSounds, freesound.org/s/524205 (CC0), its 220 ms
+// of sound as 16-bit mono at 22050 Hz.
+const SQUELCH = Float32Array.from(new Int16Array(Uint8Array.from(atob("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"), c => c.charCodeAt(0)).buffer), v => v / 32768);
+function playTail() {
+  const kind = $("tail").value;
+  if (kind === "none") return;
+  player();
+  const rate = playCtx.sampleRate;
+  const play = (samples, level, at, rate = playCtx.sampleRate) => {
+    const b = playCtx.createBuffer(1, samples.length, rate), n = playCtx.createBufferSource(), g = playCtx.createGain();
+    b.copyToChannel(samples, 0); n.buffer = b; g.gain.value = level;
+    n.connect(g); g.connect(gain); n.start(at); tailNodes.push(n);
+  };
+  let t = Math.max(playCtx.currentTime + 0.02, playAt);         // right after their last word
+  if (kind !== "noise") {
+    // the repeater's carrier is still up: a faint hiss, the courtesy beep, then it drops
+    const hiss = new Float32Array(Math.round(0.5 * rate));
+    let y = 0;
+    for (let k = 0; k < hiss.length; k++) { y += 0.25 * (Math.random() * 2 - 1 - y); hiss[k] = y * Math.min(1, k / (0.02 * rate)); }
+    if (kind === "both") play(hiss, 0.008, t);
+    const beep = new Float32Array(Math.round(0.15 * rate));
+    for (let k = 0; k < beep.length; k++)
+      beep[k] = Math.sin(2 * Math.PI * 880 * k / rate) * Math.min(1, k / (0.005 * rate), (beep.length - k) / (0.005 * rate));
+    play(beep, TAIL_LEVEL, t + 0.15);
+    t += 0.5;
+    tailEnd = t - 0.2;
+  }
+  if (kind !== "beep") { play(SQUELCH, NOISE_LEVEL, t, 22050); tailEnd = t + SQUELCH.length / 22050; }
+}
+function player() {
+  playCtx = playCtx || new AudioContext();
+  playCtx.resume();
+  if (!gain) { gain = playCtx.createGain(); gain.connect(playCtx.destination); gain.gain.value = +$("vol").value; }
+}
+// The sound arrives in 20 ms pieces at 8 kHz. They are converted to the sound card's rate as ONE stream
+// (each piece on its own left a click at every join, 50 a second) and start exactly on a sample.
+const UP_TAPS = 32;
+let upsampler = null, endTimer = null;
+function newUpsampler(rate) {
+  const step = LISTEN_RATE / rate, half = UP_TAPS / 2, cut = 0.94, PH = 256, table = [];
+  for (let p = 0; p <= PH; p++) {               // windowed sinc, one row per position between two samples
+    const row = new Float32Array(UP_TAPS); let sum = 0;
+    for (let k = 0; k < UP_TAPS; k++) {
+      const x = k - half + 1 - p / PH, w = Math.abs(x) >= half ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * x / half);
+      row[k] = w * (x === 0 ? cut : Math.sin(Math.PI * cut * x) / (Math.PI * x)); sum += row[k];
+    }
+    for (let k = 0; k < UP_TAPS; k++) row[k] /= sum;
+    table.push(row);
+  }
+  let hist = new Float32Array(UP_TAPS - 1), pos = 0;
+  return { rate, push(x) {
+    const all = new Float32Array(hist.length + x.length); all.set(hist); all.set(x, hist.length);
+    const out = new Float32Array(Math.max(0, Math.ceil((x.length - pos) / step)) + 2);
+    let n = 0;
+    for (; pos < x.length; pos += step, n++) {
+      const i = Math.floor(pos), f = (pos - i) * PH, p = Math.floor(f), g = f - p, a = table[p], b = table[Math.min(PH, p + 1)];
+      let v = 0;
+      for (let k = 0; k < UP_TAPS; k++) v += all[i + k] * (a[k] + g * (b[k] - a[k]));
+      out[n] = v;
+    }
+    pos -= x.length; hist = all.slice(all.length - UP_TAPS + 1);
+    return out.subarray(0, n);
+  } };
+}
+function playOut(samples) {
+  const buf = playCtx.createBuffer(1, samples.length, playCtx.sampleRate), src = playCtx.createBufferSource();
+  buf.copyToChannel(samples, 0); src.buffer = buf; src.connect(gain); src.start(playAt);
+  playAt = Math.round((playAt + buf.duration) * playCtx.sampleRate) / playCtx.sampleRate;
+}
+function playPcm(data) {             // 8 kHz 16-bit mono
+  player();
+  const pcm = new Int16Array(data), rate = playCtx.sampleRate;
+  if (!pcm.length) return;
+  const x = Float32Array.from(pcm, v => v / 32768), fresh = playAt < playCtx.currentTime + 0.005;
+  if (fresh || !upsampler || upsampler.rate !== rate) upsampler = newUpsampler(rate);
+  if (fresh) {                       // start / restart with a small cushion, and a soft start
+    playAt = Math.round((playCtx.currentTime + 0.25) * rate) / rate;
+    for (let i = 0; i < Math.min(40, x.length); i++) x[i] *= i / 40;
+  }
+  const out = upsampler.push(x);
+  if (out.length) playOut(out);
+  clearTimeout(endTimer);            // no more for 0.12 s: they unkeyed, let the sound end softly
+  const last = x[x.length - 1];
+  endTimer = setTimeout(() => {
+    if (!upsampler || playAt < playCtx.currentTime + 0.005) return;
+    playOut(upsampler.push(Float32Array.from({ length: 80 + UP_TAPS }, (_, i) => i < 80 ? last * (0.5 + 0.5 * Math.cos(Math.PI * (i + 1) / 80)) : 0)));
+    upsampler = null;
+  }, 120);
+}
+function stopListen(msg) {
+  const ws = listenWs; listenWs = null;
+  clearTimeout(tailTimer); stopTail();
+  if (ws) ws.close();
+  $("listen").classList.remove("on"); $("listen").textContent = "Monitor: off";
+  if (msg !== undefined) $("listenmsg").textContent = msg || "";
+}
+if (token) { showApp(); poll(); } else showLogin();
+</script>
+</body>
+</html>

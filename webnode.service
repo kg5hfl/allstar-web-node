@@ -1,0 +1,21 @@
+[Unit]
+Description=AllStar Web Node: talk and listen on AllStar from a web page
+After=network-online.target asterisk.service
+Wants=network-online.target
+
+[Service]
+User=asterisk
+Group=asterisk
+ExecStart=/usr/bin/python3 -u /opt/webnode/server.py
+Restart=always
+RestartSec=3
+StateDirectory=webnode
+Environment=HOME=/var/lib/webnode PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target
