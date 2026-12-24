@@ -142,6 +142,23 @@ This puts your AllStar settings back the way they were. AllStar itself stays.
 
 ---
 
+## Get help from an AI
+
+[AGENTS.md](AGENTS.md) is a handoff that tells an AI how this works, what to check, and what not to break.
+
+- **For help installing or fixing it:** paste this into your AI's chat, then say what's wrong:
+
+  ```
+  I'm using AllStar Web Node. Read this first, then help me one step at a time:
+  https://raw.githubusercontent.com/kg5hfl/allstar-web-node/main/AGENTS.md
+  ```
+
+  If it says it can't open links, open that address yourself and paste the text in.
+- **To change the program:** download this project and open the folder in your AI coding tool. Claude Code and
+  many others read the handoff by themselves. If yours doesn't, tell it to read `AGENTS.md` first.
+
+**Never paste your node password or page password into an AI chat.** It doesn't need them.
+
 ## For the curious
 
 AllStarLink's software (ASL3) normally talks to a radio through a sound card. It can also send its sound
@@ -160,6 +177,7 @@ your browser  <-- https -->  this program  <-- USRP, same machine -->  ASL3 node
 | `webnode/voice.py` | Evens out your voice |
 | `webnode/index.html` | The web page |
 | `webnode/setup_node.py` | Changes the ASL3 settings, and puts them back |
+| `AGENTS.md` | The handoff for AI assistants |
 
 What it changes on the machine:
 
