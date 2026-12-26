@@ -193,6 +193,7 @@ class Handler(BaseHTTPRequestHandler):
         if "websocket" not in self.headers.get("Upgrade", "").lower() or not key:
             return self.reply(400, {"ok": False, "message": "?"})
         accept = hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
+        self.protocol_version = "HTTP/1.1"      # WebSocket needs 1.1: on 1.0 some browsers hang up right away
         self.send_response(101)
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")
